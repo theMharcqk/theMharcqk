@@ -18,6 +18,7 @@ export default async (req: Request) => {
   let body: {
     prompt?: string;
     duration?: number;
+    story?: boolean;
     talking?: { start: number; end: number; score?: number }[];
     peaks?: { time: number; score?: number }[];
   };
@@ -54,6 +55,7 @@ export default async (req: Request) => {
       messages: buildSuggestMessages({
         prompt: body.prompt || "",
         duration,
+        story: Boolean(body.story),
         talking: body.talking || [],
         peaks: body.peaks || [],
       }),

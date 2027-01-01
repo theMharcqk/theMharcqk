@@ -1,5 +1,6 @@
 import { pickRecorderMime } from "./files.js";
 import { VERTICAL, drawCover } from "./geometry.js";
+import { drawStoryOverlay } from "./story.js";
 import { clipDuration } from "./time.js";
 
 function pickMime() {
@@ -33,6 +34,8 @@ export async function exportClips({ video, clips, edits, onProgress }) {
   const fps = 30;
   const speed = edits?.speed || 1;
   const captions = Boolean(edits?.captions);
+  const story = Boolean(edits?.story);
+  const storyImages = new Map();
   const prevMuted = video.muted;
   const prevRate = video.playbackRate;
   const audio = attachAudio(video);
@@ -64,6 +67,13 @@ export async function exportClips({ video, clips, edits, onProgress }) {
     audio?.silenceOutput?.();
     video.muted = false;
     video.playbackRate = speed;
+    if (story) {
+      await Promise.all(
+        kept.map(async (clip) => {
+          storyImages.set(clip.id, await loadImage(clip.illustrationUrl));
+        }),
+      );
+    }
     recorder.start(250);
 
     let done = 0;
@@ -74,7 +84,16 @@ export async function exportClips({ video, clips, edits, onProgress }) {
         ctx.fillStyle = "#050505";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         drawCover(ctx, video, canvas.width, canvas.height);
-        if (captions) drawCaption(ctx, clip.title);
+        if (story) {
+          drawStoryOverlay(ctx, {
+            clip,
+            localTime: Math.max(0, video.currentTime - clip.start),
+            clipDuration: clip.end - clip.start,
+            image: storyImages.get(clip.id),
+          });
+        } else if (captions) {
+          drawCaption(ctx, clip.title);
+        }
         done = Math.min(total, done + (now || 0));
         onProgress?.(Math.min(99, Math.round((done / total) * 100)));
       });
@@ -99,6 +118,17 @@ export async function exportClips({ video, clips, edits, onProgress }) {
     video.muted = prevMuted;
     video.playbackRate = prevRate;
   }
+}
+
+function loadImage(url) {
+  const src = String(url || "");
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
 }
 
 function attachAudio(video) {

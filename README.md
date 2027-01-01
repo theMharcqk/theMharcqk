@@ -2,7 +2,7 @@
 
 Personal vertical video clipping for phone. Open the site, add it to your Home Screen, pick a take from Photos or record one, then say what to keep.
 
-Clips stay on the device. The Netlify function only sees your prompt and timestamps.
+Clips stay on the device. `/api/suggest` only sees your prompt and timestamps. Empty and viral prompts pick a hook → tension → payoff sequence. Story art draws animated overlays on export; `/api/illustrate` can add Gemini stickers when the AI Gateway is on.
 
 ## On your phone
 
@@ -20,7 +20,7 @@ Netlify build command is `npm test && npm run build`, publish directory `dist`, 
 
 1. Import this GitHub repo in Netlify (or `npx netlify deploy --prod --build` with a personal access token).
 2. Set the production branch to the branch that contains MaClips. `main` is empty until that branch is merged.
-3. After the first production deploy, enable **AI** / AI Gateway in the Netlify site settings so `/api/suggest` can use `gpt-4o-mini`. Do not set your own `OPENAI_API_KEY`.
+3. After the first production deploy, enable **AI** / AI Gateway in the Netlify site settings so `/api/suggest` can use `gpt-4o-mini` and `/api/illustrate` can use `gemini-2.5-flash-image`. Do not set your own provider API keys.
 4. Open the HTTPS URL on your phone and add it to the Home Screen.
 
 Without the gateway, clipping still runs on-device.

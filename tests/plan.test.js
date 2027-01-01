@@ -99,4 +99,44 @@ describe("milestone 2 — clip planner", () => {
     expect(merged).toHaveLength(1);
     expect(merged[0].end).toBe(5);
   });
+
+  it("plans hook, turn, and payoff beats for a long viral take", () => {
+    const plan = planClips({
+      duration: 90,
+      promptText: "viral story clips with animated overlays",
+      peaks: [
+        { time: 8, score: 1 },
+        { time: 40, score: 0.9 },
+        { time: 78, score: 0.85 },
+      ],
+    });
+    expect(plan.clips.length).toBeGreaterThanOrEqual(2);
+    expect(plan.edits.story).toBe(true);
+    expect(plan.clips[0].role).toBe("hook");
+    expect(plan.clips[0].overlay.motif).toBeTruthy();
+    expect(plan.clips.some((clip) => clip.role === "payoff")).toBe(true);
+  });
+
+  it("keeps a short take as one story clip with overlays", () => {
+    const plan = planClips({
+      duration: 8,
+      promptText: "",
+    });
+    expect(plan.clips).toHaveLength(1);
+    expect(plan.clips[0].start).toBe(0);
+    expect(plan.clips[0].end).toBe(8);
+    expect(plan.clips[0].overlay.hookLine.length).toBeGreaterThan(0);
+  });
+
+  it("strips remote illustration URLs", () => {
+    const plan = normalizePlan(
+      {
+        clips: [{ start: 1, end: 8, title: "Hook", illustrationUrl: "https://evil.example/x.png" }],
+        edits: { story: true },
+      },
+      20,
+    );
+    expect(plan.clips[0].illustrationUrl).toBe("");
+    expect(plan.edits.story).toBe(true);
+  });
 });

@@ -49,4 +49,17 @@ describe("milestone 1 — prompt intelligence", () => {
     expect(PROMPT_CHIPS.length).toBeGreaterThanOrEqual(4);
     expect(PROMPT_CHIPS.every((chip) => chip.prompt.length > 0)).toBe(true);
   });
+
+  it("defaults an empty prompt to viral story clips", () => {
+    const parsed = parsePrompt("", 60);
+    expect(parsed.position).toBe("viral");
+    expect(parsed.story).toBe(true);
+    expect(parsed.clipCount).toBe(3);
+  });
+
+  it("parses viral story overlays", () => {
+    const parsed = parsePrompt("viral story clips with animated overlays", 90);
+    expect(parsed.position).toBe("viral");
+    expect(parsed.story).toBe(true);
+  });
 });

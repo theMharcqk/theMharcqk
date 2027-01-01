@@ -2,6 +2,7 @@ import { analyzeVideo, primeAudioContext } from "./lib/analyze.js";
 import { buildSuggestPayload } from "./lib/ai.js";
 import { exportClips } from "./lib/export.js";
 import { filenameForMime, isVideoFile, saveClip } from "./lib/files.js";
+import { VERTICAL } from "./lib/geometry.js";
 import {
   installHintMode,
   installHintText,
@@ -12,6 +13,7 @@ import {
 } from "./lib/phone.js";
 import { normalizePlan, planClips } from "./lib/plan.js";
 import { PROMPT_CHIPS } from "./lib/prompt.js";
+import { buildIllustratePayload, drawStoryOverlay } from "./lib/story.js";
 import { clipDuration, formatTime, totalDuration } from "./lib/time.js";
 
 const els = {
@@ -44,6 +46,8 @@ const els = {
   trimWrap: document.querySelector("#trim-wrap"),
   inTime: document.querySelector("#in-time"),
   outTime: document.querySelector("#out-time"),
+  storyToggle: document.querySelector("#story-toggle"),
+  storyLayer: document.querySelector("#story-layer"),
 };
 
 const state = {
@@ -54,6 +58,8 @@ const state = {
   selectedId: null,
   busy: false,
   downloadUrl: null,
+  storyImages: new Map(),
+  illustrateToken: 0,
 };
 
 const isPhone = () =>
@@ -71,6 +77,9 @@ export function boot() {
     btn.textContent = chip.label;
     btn.addEventListener("click", () => {
       els.prompt.value = chip.prompt;
+      if (els.storyToggle && /viral|story|illustrat|overlay/i.test(chip.prompt)) {
+        els.storyToggle.checked = true;
+      }
     });
     els.chips.append(btn);
   });
@@ -119,6 +128,8 @@ export function boot() {
 
   els.inTime.addEventListener("change", applyTrim);
   els.outTime.addEventListener("change", applyTrim);
+  els.storyToggle?.addEventListener("change", () => void onStoryToggle());
+  sizeStoryLayer();
   els.exportBtn.addEventListener("click", () => void runExport());
   els.exportDock.addEventListener("click", () => void runExport());
   els.newBtn.addEventListener("click", resetToPicker);
@@ -147,7 +158,8 @@ async function loadFile(file) {
   if (state.url) URL.revokeObjectURL(state.url);
   state.file = file;
   state.url = URL.createObjectURL(file);
-  state.plan = { clips: [], edits: { captions: false, speed: 1 }, summary: "" };
+  revokeStoryArt();
+  state.plan = { clips: [], edits: { captions: false, speed: 1, story: false }, summary: "" };
   state.selectedId = null;
   state.analysis = null;
 
@@ -228,6 +240,8 @@ async function runPrompt() {
   els.newBtn.disabled = true;
   setStatus("Planning clips…");
 
+  revokeStoryArt();
+  const wantStory = Boolean(els.storyToggle?.checked);
   const local = planClips({
     duration: state.analysis.duration,
     promptText: els.prompt.value,
@@ -235,6 +249,7 @@ async function runPrompt() {
     hopSec: state.analysis.hopSec,
     peaks: state.analysis.peaks,
   });
+  local.edits.story = wantStory;
 
   try {
     const payload = buildSuggestPayload({
@@ -242,6 +257,7 @@ async function runPrompt() {
       duration: state.analysis.duration,
       talking: state.analysis.talking,
       peaks: state.analysis.peaks,
+      story: wantStory,
     });
     const res = await fetch("/api/suggest", {
       method: "POST",
@@ -251,6 +267,7 @@ async function runPrompt() {
     if (res.ok) {
       const remote = normalizePlan(await res.json(), state.analysis.duration);
       if (remote.clips.length) {
+        remote.edits.story = wantStory;
         state.plan = remote;
         setStatus(`${state.plan.summary} · AI`);
       } else {
@@ -271,6 +288,18 @@ async function runPrompt() {
   els.newBtn.disabled = false;
   renderClips();
   previewSelected();
+  if (state.plan.edits.story) {
+    setStatus(`${state.plan.summary} · adding story art`);
+    const art = await attachIllustrations(state.plan);
+    const source = state.plan.source === "ai" ? "AI" : "on-device";
+    setStatus(
+      art
+        ? `${state.plan.summary} · ${source} story art`
+        : `${state.plan.summary} · ${source} animated overlays`,
+    );
+    renderClips();
+    paintStoryLayer();
+  }
 }
 
 function renderClips() {
@@ -284,8 +313,8 @@ function renderClips() {
     item.className = `clip${clip.id === state.selectedId ? " selected" : ""}${clip.keep ? "" : " skipped"}`;
     item.innerHTML = `
       <div>
-        <h3>${escapeHtml(clip.title)}</h3>
-        <p>${formatTime(clip.start)}–${formatTime(clip.end)} · ${formatTime(clipDuration(clip))} · ${escapeHtml(clip.reason || "Clip")}</p>
+        <h3>${escapeHtml(clip.title)}${clip.role ? `<span class="role-pill ${escapeHtml(clip.role)}">${escapeHtml(clip.role)}</span>` : ""}</h3>
+        <p>${formatTime(clip.start)}–${formatTime(clip.end)} · ${formatTime(clipDuration(clip))} · ${escapeHtml(clip.reason || "Clip")}${clip.illustrationUrl ? " · art" : ""}</p>
       </div>
       <div class="clip-actions">
         <button type="button" data-act="keep" class="${clip.keep ? "keep" : ""}">${clip.keep ? "Keep" : "Skip"}</button>
@@ -315,6 +344,7 @@ function previewSelected() {
   const clip = state.plan.clips.find((item) => item.id === state.selectedId);
   if (!clip) return;
   els.player.currentTime = clip.start;
+  paintStoryLayer();
   if (!isPhone()) {
     els.player.play().catch(() => {});
     els.playBtn.textContent = "Pause";
@@ -350,6 +380,7 @@ function togglePlay() {
 function syncClock() {
   els.clock.textContent = formatTime(els.player.currentTime);
   els.scrub.value = String(els.player.currentTime);
+  paintStoryLayer();
 }
 
 async function runExport() {
@@ -403,7 +434,8 @@ function resetToPicker() {
   state.file = null;
   state.url = null;
   state.analysis = null;
-  state.plan = { clips: [], edits: { captions: false, speed: 1 }, summary: "" };
+  revokeStoryArt();
+  state.plan = { clips: [], edits: { captions: false, speed: 1, story: false }, summary: "" };
   state.selectedId = null;
   els.player.removeAttribute("src");
   els.player.load();
@@ -520,6 +552,109 @@ function setPickerStatus(text) {
 
 function round1(n) {
   return Math.round(n * 10) / 10;
+}
+
+function sizeStoryLayer() {
+  if (!els.storyLayer) return;
+  els.storyLayer.width = VERTICAL.width;
+  els.storyLayer.height = VERTICAL.height;
+}
+
+function paintStoryLayer() {
+  const canvas = els.storyLayer;
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!state.plan.edits?.story) return;
+  const time = els.player.currentTime || 0;
+  const clip =
+    state.plan.clips.find((item) => item.keep !== false && time >= item.start && time < item.end) ||
+    state.plan.clips.find((item) => item.id === state.selectedId);
+  if (!clip) return;
+  drawStoryOverlay(ctx, {
+    clip,
+    localTime: Math.max(0, time - clip.start),
+    clipDuration: clipDuration(clip),
+    image: state.storyImages.get(clip.id),
+  });
+}
+
+function revokeStoryArt() {
+  state.illustrateToken += 1;
+  for (const clip of state.plan.clips || []) {
+    if (String(clip.illustrationUrl || "").startsWith("blob:")) {
+      URL.revokeObjectURL(clip.illustrationUrl);
+    }
+    clip.illustrationUrl = "";
+  }
+  state.storyImages.clear();
+  paintStoryLayer();
+}
+
+async function onStoryToggle() {
+  if (!state.plan.clips.length) return;
+  state.plan.edits.story = Boolean(els.storyToggle?.checked);
+  if (!state.plan.edits.story) {
+    revokeStoryArt();
+    renderClips();
+    return;
+  }
+  setStatus("Adding story art…");
+  const art = await attachIllustrations(state.plan);
+  setStatus(art ? "Story art on" : "Animated overlays on");
+  renderClips();
+  paintStoryLayer();
+}
+
+async function attachIllustrations(plan) {
+  const token = ++state.illustrateToken;
+  const kept = (plan.clips || []).filter((clip) => clip.keep !== false).slice(0, 3);
+  const results = await Promise.all(
+    kept.map(async (clip) => {
+      try {
+        const payload = buildIllustratePayload({
+          prompt: clip.overlay?.artPrompt,
+          motif: clip.overlay?.motif,
+          role: clip.role,
+        });
+        const res = await fetch("/api/illustrate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (!res.ok) return false;
+        const body = await res.json();
+        if (!body?.data || token !== state.illustrateToken) return false;
+        const bytes = Uint8Array.from(atob(body.data), (char) => char.charCodeAt(0));
+        const blob = new Blob([bytes], { type: body.mimeType || "image/png" });
+        if (String(clip.illustrationUrl || "").startsWith("blob:")) {
+          URL.revokeObjectURL(clip.illustrationUrl);
+        }
+        clip.illustrationUrl = URL.createObjectURL(blob);
+        const image = await loadStoryImage(clip.illustrationUrl);
+        if (token !== state.illustrateToken) return false;
+        if (image) state.storyImages.set(clip.id, image);
+        return Boolean(image);
+      } catch {
+        return false;
+      }
+    }),
+  );
+  return results.some(Boolean);
+}
+
+function loadStoryImage(url) {
+  return new Promise((resolve) => {
+    if (!url) {
+      resolve(null);
+      return;
+    }
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = url;
+  });
 }
 
 function escapeHtml(value) {

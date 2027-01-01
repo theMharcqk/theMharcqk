@@ -1,4 +1,5 @@
 import { parsePrompt } from "./prompt.js";
+import { pickViralBeats, safeIllustrationUrl, sanitizeOverlay } from "./story.js";
 import { clamp, clipDuration, overlaps, roundMs } from "./time.js";
 
 function clipId(index) {
@@ -75,6 +76,7 @@ export function normalizePlan(plan, duration) {
     .map((clip, index) => {
       const start = clamp(roundMs(Number(clip.start) || 0), 0, max);
       const end = clamp(roundMs(Number(clip.end) || 0), 0, max);
+      const role = ["hook", "tension", "payoff", "story"].includes(clip.role) ? clip.role : index === 0 ? "hook" : "story";
       return {
         id: clip.id || clipId(index),
         start: Math.min(start, end),
@@ -83,6 +85,14 @@ export function normalizePlan(plan, duration) {
         reason: String(clip.reason || ""),
         keep: clip.keep !== false,
         score: Number(clip.score) || 0,
+        role,
+        overlay: sanitizeOverlay(clip.overlay, {
+          role,
+          title: clip.title,
+          reason: clip.reason,
+          index,
+        }),
+        illustrationUrl: safeIllustrationUrl(clip.illustrationUrl),
       };
     })
     .filter((clip) => clipDuration(clip) >= 0.4)
@@ -95,6 +105,7 @@ export function normalizePlan(plan, duration) {
     edits: {
       captions: Boolean(plan.edits?.captions),
       speed: clamp(Number(plan.edits?.speed) || 1, 0.5, 2),
+      story: Boolean(plan.edits?.story),
     },
     clips,
   };
@@ -167,8 +178,32 @@ export function planClips({
   }
 
   if (prompt.position === "full") {
-    clips = [{ start: 0, end: duration, title: "Full video", reason: "Kept the whole take", score: 1 }];
+    clips = [{ start: 0, end: duration, title: "Full video", reason: "Kept the whole take", score: 1, role: "story" }];
     summary = "Using the full video";
+  } else if (prompt.position === "viral") {
+    clips = pickViralBeats({
+      duration,
+      peaks: derivedPeaks,
+      talking,
+      windowSec: prompt.targetDuration || 9,
+      count: prompt.clipCount || 3,
+    });
+    if (!clips.length) {
+      clips = [
+        {
+          start: 0,
+          end: duration,
+          score: 1,
+          role: "story",
+          title: "Viral story",
+          reason: "Hook, turn, and payoff in one tight clip",
+        },
+      ];
+    }
+    summary =
+      clips.length === 1
+        ? "One viral story: hook, turn, payoff"
+        : `${clips.length} viral beats · hook, turn, payoff`;
   } else if (prompt.cutSilence || prompt.keepTalking) {
     clips = talking.length
       ? talking.map((seg, i) => ({
@@ -223,7 +258,7 @@ export function planClips({
     {
       summary,
       source: "local",
-      edits: { captions: prompt.captions, speed: prompt.speed },
+      edits: { captions: prompt.captions, speed: prompt.speed, story: prompt.story },
       clips,
     },
     duration,

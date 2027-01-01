@@ -21,6 +21,16 @@ describe("milestone 5 — AI suggest contract", () => {
     expect(payload.prompt.length).toBe(500);
     expect(payload.talking).toHaveLength(24);
     expect(payload.duration).toBe(42);
+    expect(payload.story).toBe(false);
+  });
+
+  it("asks the model for viral story overlays", () => {
+    const payload = buildSuggestPayload({ prompt: "viral", duration: 30, story: true });
+    const messages = buildSuggestMessages(payload);
+    expect(payload.story).toBe(true);
+    expect(messages[0].content).toContain("hook → tension → payoff");
+    expect(messages[0].content).toContain("artPrompt");
+    expect(JSON.parse(messages[1].content).story).toBe(true);
   });
 
   it("builds chat messages for the gateway", () => {

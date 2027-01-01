@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, interactive-widget=resizes-content"
     />
     <title>MaClips</title>
-    <meta name="description" content="Clip vertical videos on your phone. Prompt, keep, export." />
+    <meta name="description" content="Clip viral 9:16 moments on your phone. Prompt, story overlays, export." />
     <meta name="theme-color" content="#07080c" />
     <meta name="color-scheme" content="dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -44,8 +44,8 @@
         <input id="camera-input" type="file" accept="video/*" capture="environment" hidden />
         <div class="drop-card">
           <p class="kicker">Phone studio</p>
-          <h1>Pick a vertical video.<br />Tell it what to keep.</h1>
-          <p class="lede">Runs on your phone. The file never uploads.</p>
+          <h1>Pick a vertical video.<br />Clip the moments that can go viral.</h1>
+          <p class="lede">Runs on your phone. The file never uploads. Story overlays stay on the clip.</p>
           <div class="pick-row">
             <button id="pick-btn" class="btn primary" type="button">Photos</button>
             <button id="camera-btn" class="btn" type="button">Record</button>
@@ -73,13 +73,17 @@
                 autocomplete="off"
                 enterkeyhint="go"
                 inputmode="text"
-                placeholder="15s hook, cut silence, best moments…"
+                placeholder="Viral story clips, 15s hook, best moments…"
                 autocapitalize="sentences"
                 autocorrect="on"
                 spellcheck="true"
               />
               <button class="btn primary" type="submit">Clip</button>
             </div>
+            <label class="story-toggle">
+              <input id="story-toggle" type="checkbox" checked />
+              Story art
+            </label>
             <div id="chips" class="chips"></div>
           </form>
         </section>
@@ -88,6 +92,7 @@
           <aside class="stage">
             <div class="phone">
               <video id="player" playsinline webkit-playsinline preload="metadata" controlslist="nodownload noplaybackrate"></video>
+              <canvas id="story-layer" class="story-layer" aria-hidden="true"></canvas>
               <div class="phone-ui">
                 <span id="clock">0:00</span>
                 <button id="play-btn" type="button" aria-label="Play">Play</button>

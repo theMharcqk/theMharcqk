@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSameOrigin, MAX_SUGGEST_BODY } from "../src/lib/origin.js";
+import { isSameOrigin, MAX_ILLUSTRATE_BODY, MAX_SUGGEST_BODY } from "../src/lib/origin.js";
 
 describe("suggest origin guard", () => {
   it("allows same-origin browser calls and non-browser calls without Origin", () => {
@@ -15,5 +15,9 @@ describe("suggest origin guard", () => {
 
   it("caps the suggest payload size", () => {
     expect(MAX_SUGGEST_BODY).toBe(20_000);
+  });
+
+  it("caps the illustrate payload size", () => {
+    expect(MAX_ILLUSTRATE_BODY).toBe(2_000);
   });
 });

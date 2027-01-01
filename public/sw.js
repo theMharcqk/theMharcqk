@@ -1,4 +1,4 @@
-const CACHE = "maclips-shell-v2";
+const CACHE = "maclips-shell-v3";
 const PRECACHE = [
   "/",
   "/index.html",
