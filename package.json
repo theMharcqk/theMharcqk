@@ -1,0 +1,32 @@
+{
+  "name": "maclips",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Phone-first 9:16 clipper. Canonical source: https://github.com/theMharcqk/maclips",
+  "homepage": "https://github.com/theMharcqk/maclips",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theMharcqk/maclips.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "@netlify/functions": "^3.1.2",
+    "openai": "^4.104.0"
+  },
+  "devDependencies": {
+    "@netlify/vite-plugin": "^2.7.0",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
+}
