@@ -2,6 +2,12 @@
   "name": "maclips",
   "private": true,
   "version": "1.0.0",
+  "description": "Phone-first 9:16 clipper. Canonical source: https://github.com/theMharcqk/maclips",
+  "homepage": "https://github.com/theMharcqk/maclips",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theMharcqk/maclips.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"
